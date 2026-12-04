@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 John Park for Adafruit Industries
+#
+# SPDX-License-Identifier: MIT
+#
+# Builds the C6 programmer for the release (extras/tools/release_bin.sh):
+#   arduino-cli compile --profile metro_p4 extras/c6_programmer/C6Programmer_MetroP4
+
+profiles:
+  metro_p4:
+    fqbn: esp32:esp32:adafruit_metro_esp32p4:PartitionScheme=default_16MB,ChipVariant=prev3
+    platforms:
+      - platform: esp32:esp32 (4.0.0)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+default_profile: metro_p4

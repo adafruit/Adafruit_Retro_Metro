@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 
 A multi-system retro game console with an EmulationStation-style launcher, for the [Adafruit Metro ESP32-P4 Hydra](https://www.adafruit.com/product/6536), in Arduino.
 
-Games come from a microSD card laid out like RetroPie's, with box art, screenshots and game details, which the console can also scrape over Wi-Fi. USB gamepads plug into the USB-A port. The launcher has themes, favorites, sorting, folders, save states, bezels around the game, and a web page for copying files to the card from a computer.
+Games come from a microSD card laid out like RetroPie's, with box art, screenshots and game details, which the console can also scrape over [Wi-Fi](#wi-fi) (it needs a firmware update on the Wi-Fi chip). USB gamepads plug into the USB-A port. The launcher has themes, favorites, sorting, folders, save states, bezels around the game, and a web page for copying files to the card from a computer.
 
 **Systems:** NES, Super Nintendo, Game Boy, Game Boy Color, Sega Genesis / Mega Drive, Master System, Game Gear, PC Engine / TurboGrafx-16, Atari 2600, and six arcade games (Pac-Man, Ms. Pac-Man, Galaga, Donkey Kong, BurgerTime, Space Invaders) from MAME ROM sets.
 
@@ -33,12 +33,14 @@ Why two speeds: esp32 4.0.0's prebuilt libraries give the P4 half the L2 cache 3
 
 ### Flash the release
 
+Want Wi-Fi? On a new Metro, set it up first: see [Wi-Fi](#wi-fi). It's quicker before Retro Metro is on.
+
 1. Download `RetroMetro-<version>.bin` from the [Releases](https://github.com/adafruit/Adafruit_Retro_Metro/releases) page.
 2. Plug the Metro into your computer by its USB-C port, with a data cable.
 3. Put it in its ROM bootloader: hold **BOOT**, press and release **RESET**, then let go of BOOT. No drive appears; that's normal.
 4. Open [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) in Chrome or Firefox, click **Connect** and pick the Metro's port.
-5. Choose the `.bin` file, leave its offset at **0**, and click **Program**. You don't need to Erase first.
-6. When it's done, press **RESET**. Then set up [the SD card](#the-sd-card).
+5. Choose the `.bin` file, leave its offset at **0**, and click **Program** (about 30 seconds). You don't need to Erase first.
+6. When it's done, click **Disconnect** and press **RESET**. Clicking Disconnect may log `Error: Failed to execute 'close' on 'SerialPort': The port is already closed.` That's harmless. Then set up [the SD card](#the-sd-card).
 
 This replaces the TinyUF2 bootloader the Metro ships with (the firmware is too big for it). The guide's [Factory Reset](https://learn.adafruit.com/adafruit-metro-esp32-p4-hydra/factory-reset) page puts it back.
 
@@ -96,6 +98,48 @@ extras/tools/launcher_host/launcher_host /Volumes/<card> --prepare
 
 `launcher_host` is also a preview of the console on a computer (macOS, SDL2): the same launcher and emulators, played with the keyboard or a gamepad.
 
+## Wi-Fi
+
+Wi-Fi is optional: the scraper, the clock and the web file manager use it, and the games don't. It needs Adafruit's AirLift firmware ([nina-fw](https://github.com/adafruit/nina-fw)) on the Metro's ESP32-C6, the chip that does the Wi-Fi. The C6 comes with Espressif's ESP-Hosted firmware instead, which would take about 140 KB of the P4's internal memory the console needs ([DEVNOTES #70](extras/DEVNOTES.md)). Until the C6 has AirLift, Network settings shows **Wi-Fi didn't start** under Status.
+
+You put AirLift on the C6 once, in three steps: load a programmer onto the P4 that connects the C6 to USB, write AirLift to the C6 through it, then flash Retro Metro.
+
+**On a new Metro, do this before flashing Retro Metro.** The board still has its TinyUF2 bootloader, so the programmer goes on by drag and drop, and you flash Retro Metro once, at the end. It all works after Retro Metro is on too: the programmer is flashed like the console instead.
+
+**What you need**
+
+| File | From | For |
+|---|---|---|
+| `NINA_ADAFRUIT-metro_p4_c6-<version>.bin` | [nina-fw Releases](https://github.com/adafruit/nina-fw/releases) (the first release with it is the one after 3.3.0) | the C6 |
+| `C6_Programmer_MetroP4.UF2` | the board guide's [Update ESP32-C6 Wireless Coprocessor](https://learn.adafruit.com/adafruit-metro-esp32-p4-hydra/update-esp32-c6-wireless-coprocessor) page | the P4, new Metro |
+| `C6Programmer_MetroP4.bin` | this project's [Releases](https://github.com/adafruit/Adafruit_Retro_Metro/releases) | the P4, Retro Metro already on it |
+| `RetroMetro-<version>.bin` | this project's [Releases](https://github.com/adafruit/Adafruit_Retro_Metro/releases) | the P4 |
+
+Plug the Metro into your computer by its USB-C port with a data cable, and unplug other USB serial devices, so the Metro's port is easy to pick. The programmer is [Adafruit's sketch](extras/c6_programmer) for this; the UF2 and the `.bin` are the same program.
+
+**1. Load the C6 programmer onto the P4.**
+
+- **A new Metro:** press **RESET**, wait for the RGB LED to turn purple, then press **BOOT**. A drive named **METROP4BOOT** appears. Copy `C6_Programmer_MetroP4.UF2` to it; the Metro restarts into the programmer. The drive goes away when it does, and macOS may say the copy couldn't be completed (error -36). That's normal, and so is the RGB LED staying lit (yellow, say): the programmer leaves it as the bootloader set it.
+- **Retro Metro already on it:** flash `C6Programmer_MetroP4.bin` as in [Flash the release](#flash-the-release), steps 3 to 6.
+
+**2. Write AirLift to the C6.** With the programmer running, don't press BOOT or RESET: the programmer puts the C6 in its bootloader when the flashing starts. Open [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) in Chrome or Firefox:
+
+1. Turn on **No reset for Passthrough updates**.
+2. Click **Connect** and pick the Metro's port. It should say it's connected to an **ESP32-C6**. If it finds the ESP32-P4 instead, the programmer isn't running.
+3. Choose the `NINA_ADAFRUIT-metro_p4_c6` file, leave its offset at **0x0**, and click **Program**. The programmer runs at 115200 baud, so this takes about 90 seconds.
+   When it's done, the log ends with `To run the new firmware, please reset your device.` You don't need that reset yet: flashing Retro Metro next does one.
+4. Click **Disconnect**, and turn **No reset for Passthrough updates** off again. The log may then show `Error: Failed to execute 'close' on 'SerialPort': The port is already closed.` That's harmless.
+
+Or with [esptool](https://docs.espressif.com/projects/esptool/) on the command line (`pip3 install esptool`):
+
+```sh
+esptool --chip esp32c6 --port <port> -b 115200 --before no-reset --after no-reset write-flash 0x0 NINA_ADAFRUIT-metro_p4_c6-<version>.bin
+```
+
+**3. Flash Retro Metro** as in [Flash the release](#flash-the-release) (or upload the sketch if you build it). Reload the WebSerial ESPTool page first: after the C6 it can hold on to the old connection, and then won't connect to the P4. The reload clears its log, which then shows `ESP Web Flasher loaded.` Then turn Wi-Fi on in Network settings and choose your network. Status should go to **Connected**, and the console joins it by itself at every start.
+
+The C6's ESP-Hosted firmware is what CircuitPython's own `wifi` module and Arduino's `WiFi` library use. To put it back, do steps 1 and 2 with `c6_hosted_2.12.11_full.bin` from the guide's C6 page.
+
 ## Themes
 
 The launcher has a built-in look. More themes go in `/themes` on the card; pick one under START > User interface settings > Theme.
@@ -122,6 +166,7 @@ examples/RetroMetro/           the console
 examples/SelfTest/             one sketch per part
 extras/tools/                  computer tools: preview, card preparation, theme and bezel converters, release_bin.sh
 extras/board_support/          the Metro's board files for esp32 3.3.11 (the fast build)
+extras/c6_programmer/          Adafruit's C6 programmer, built for the release (Wi-Fi setup)
 extras/themes/                 themes to copy to the card
 extras/DEVNOTES.md             numbered notes on what we found and why things are the way they are
 retro_metro_plan.md            the plan: what's done and what's next

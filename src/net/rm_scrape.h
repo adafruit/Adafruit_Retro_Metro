@@ -18,7 +18,8 @@
 //   <system>/media/scraped.xml                  the metadata, gamelist format
 // which the catalog reads (it fills only what gamelist.xml leaves empty).
 // Deleting media/ undoes it. Games already in scraped.xml with box art are
-// skipped. Thumbnails that are symlinks on GitHub are followed.
+// skipped, and entries whose ROM is gone are dropped. Thumbnails that are
+// symlinks on GitHub are followed.
 //
 // The work runs in small steps on the network worker (src/net/rm_net.cpp),
 // between its other jobs. Board-agnostic.

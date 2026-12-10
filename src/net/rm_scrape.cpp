@@ -863,6 +863,16 @@ bool rm_scrape_step(void) {
       g_arcade = job.id == "arcade";
       std::string existing = g_media + "/scraped.xml";
       if (exists(existing)) rm_gamelist_parse(existing.c_str(), on_existing, nullptr);
+      // Games deleted since (their ROM is gone): dropped from scraped.xml.
+      bool dropped = false;
+      for (auto it = g_xml.begin(); it != g_xml.end();) {
+        if (exists(job.dir + "/" + it->first)) {
+          ++it;
+        } else {
+          it = g_xml.erase(it);
+          dropped = true;
+        }
+      }
       for (auto &rel : job.games) {
         // Done before, unless its box art is missing (or was a link's text): tried again.
         if (!g_redo && g_xml.count(rel) && have_art(g_media + "/covers/" + stem(rel))) continue;
@@ -878,7 +888,10 @@ bool rm_scrape_step(void) {
         g_st.systems_left = (uint32_t)(g_jobs.size() - g_sys - 1);
         g_st.seq++;
       }
-      if (g_games.empty()) return next_system(), true;
+      if (g_games.empty()) {
+        if (dropped && !write_xml()) message("Couldn't write scraped.xml");
+        return next_system(), true;
+      }
       g_phase = DATABASE;
       return true;
     }
